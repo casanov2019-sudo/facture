@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi de Facturation</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f0f2f5; color: #333; }
+nav { background: #1a1a2e; color: white; padding: 14px 30px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+nav h1 { font-size: 18px; }
+nav .nav-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+nav button { background: #e94560; color: white; border: none; padding: 8px 14px; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: bold; }
+nav button.active { background: #0f3460; }
+nav select#sel-societe { padding: 7px 10px; border-radius: 5px; border: none; background: #0f3460; color: white; font-size: 12px; cursor: pointer; }
+.view { display: none; padding: 30px; max-width: 1200px; margin: 0 auto; }
+.view.active { display: block; }
+.search-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; background: white; padding: 18px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+.search-bar input, .search-bar select { flex: 1; min-width: 120px; padding: 9px 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; }
+.search-bar button { padding: 9px 14px; background: #0f3460; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; white-space: nowrap; }
+.search-bar button.btn-export { background: #17a589; }
+table.main-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+table.main-table thead { background: #1a1a2e; color: white; }
+table.main-table th { padding: 12px 14px; text-align: left; font-size: 13px; }
+table.main-table td { padding: 11px 14px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+table.main-table tr:hover td { background: #f7f9fc; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+.badge.payee     { background: #d4edda; color: #155724; }
+.badge.envoyee   { background: #fff3cd; color: #856404; }
+.badge.brouillon { background: #e2e3e5; color: #383d41; }
+.badge.retard    { background: #f8d7da; color: #721c24; }
+.btn-action { padding: 5px 9px; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; margin-right: 2px; }
+.btn-edit      { background: #0f3460; color: white; }
+.btn-delete    { background: #e94560; color: white; }
+.btn-print     { background: #17a589; color: white; }
+.btn-duplicate { background: #8e44ad; color: white; }
+.form-card { background: white; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); padding: 26px; margin-bottom: 18px; }
+.form-card h3 { font-size: 14px; color: #1a1a2e; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #e94560; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.fg { display: flex; flex-direction: column; gap: 4px; }
+.fg label { font-size: 11px; font-weight: bold; color: #666; text-transform: uppercase; }
+.fg input, .fg select, .fg textarea { padding: 8px 11px; border: 1px solid #ddd; border-radius: 6px; font-size: 13px; background: #fafafa; }
+.fg input:focus, .fg select:focus { outline: none; border-color: #0f3460; background: white; }
+.fg textarea { resize: vertical; min-height: 55px; }
+.lignes-wrap { overflow-x: auto; }
+table.ltable { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 600px; }
+table.ltable th { background: #1a1a2e; color: white; padding: 9px 8px; text-align: left; }
+table.ltable td { padding: 5px 4px; border-bottom: 1px solid #eee; }
+table.ltable td input { width: 100%; padding: 7px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; }
+table.ltable td input.total-input { background: #eaf4ff; font-weight: bold; color: #0f3460; cursor: default; text-align: right; }
+table.ltable td input[type=number] { text-align: right; }
+.btn-add { background: #17a589; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; margin-top: 10px; }
+.btn-del { background: #e94560; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; }
+.totaux-wrap { display: flex; justify-content: flex-end; margin-top: 20px; }
+table.totaux-box { width: 420px; border-collapse: collapse; }
+table.totaux-box td { padding: 10px 14px; border: 1px solid #eee; font-size: 13px; }
+.trow-ttc  { background: #1a1a2e; color: white; font-weight: bold; font-size: 15px; }
+.trow-dont { background: #f8f9fa; font-style: italic; color: #555; }
+.tva-input { width: 50px; padding: 3px 6px; border: 1px solid #ddd; border-radius: 3px; text-align: center; font-size: 13px; }
+.lettres-box   { margin-top: 14px; padding: 12px 16px; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 6px; font-size: 13px; font-style: italic; color: #6b4e00; min-height: 38px; }
+.lettres-label { font-size: 11px; font-weight: bold; color: #666; text-transform: uppercase; margin-bottom: 5px; }
+.form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+.form-actions button { padding: 10px 22px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; }
+.btn-save   { background: #0f3460; color: white; }
+.btn-cancel { background: #aaa; color: white; }
+.stats-row { display: flex; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; }
+.stat-card { background: white; border-radius: 10px; padding: 16px 22px; flex: 1; min-width: 130px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); border-left: 4px solid #e94560; }
+.stat-card.b2 { border-left-color: #17a589; }
+.stat-card.b3 { border-left-color: #f39c12; }
+.stat-card.b4 { border-left-color: #0f3460; }
+.stat-card.b5 { border-left-color: #8e44ad; }
+.stat-card .val { font-size: 20px; font-weight: bold; color: #1a1a2e; }
+.stat-card .lbl { font-size: 11px; color: #888; margin-top: 3px; text-transform: uppercase; }
+.empty-row td { text-align: center; padding: 40px; color: #aaa; }
+.logo-upload-zone { border: 2px dashed #ccc; border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s; background: #fafafa; }
+.logo-upload-zone:hover { border-color: #0f3460; background: #eef3ff; }
+.logo-upload-zone.has-logo { border-color: #17a589; border-style: solid; background: #f6fffd; }
+.logo-upload-zone input[type=file] { display: none; }
+.logo-preview-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; text-align: left; }
+.logo-preview-wrap img { border-radius: 6px; border: 1px solid #eee; object-fit: contain; }
+.logo-controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.logo-controls button { padding: 6px 14px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: bold; }
+.btn-logo-change      { background: #0f3460; color: white; }
+.btn-logo-remove      { background: #e94560; color: white; }
+.btn-logo-savedefault { background: #e67e22; color: white; }
+.logo-size-group { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #555; }
+.logo-size-group input[type=range] { flex: 1; accent-color: #0f3460; }
+.logo-soc-banner { background: #eef3ff; border: 1px solid #0f3460; border-radius: 7px; padding: 10px 14px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* ── SIGNATURE STYLES ── */
+.sig-upload-zone { border: 2px dashed #8e44ad; border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s; background: #faf6ff; }
+.sig-upload-zone:hover { border-color: #6c3483; background: #f3e8ff; }
+.sig-upload-zone.has-sig { border-color: #27ae60; border-style: solid; background: #f6fff9; }
+.sig-upload-zone input[type=file] { display: none; }
+.sig-preview-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; text-align: left; }
+.sig-preview-wrap img { border-radius: 6px; object-fit: contain; background: white; padding: 6px; border: 1px solid #eee; }
+.sig-controls { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.sig-controls button { padding: 6px 14px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: bold; }
+.sig-size-group { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #555; }
+.sig-size-group input[type=range] { flex: 1; accent-color: #8e44ad; }
+.sig-toggle-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; padding: 10px 14px; background: #faf6ff; border: 1px solid #d5a8f0; border-radius: 7px; }
+.sig-toggle-row label { font-size: 13px; font-weight: bold; color: #6c3483; cursor: pointer; }
+.sig-toggle-row input[type=checkbox] { width: 18px; height: 18px; accent-color: #8e44ad; cursor: pointer; }
+/* ── END SIGNATURE STYLES ── */
+.modal-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); z-index:1000; align-items:center; justify-content:center; }
+.modal-overlay.open { display: flex; }
+.modal-box { background: white; border-radius: 12px; padding: 28px; width: 90%; max-width: 720px; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+.modal-box h2 { font-size: 16px; color: #1a1a2e; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 2px solid #e94560; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.modal-actions button { padding: 9px 22px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 13px; }
+.societe-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.societe-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border: 1px solid #eee; border-radius: 8px; background: #fafafa; }
+.societe-item.active-soc { border-color: #0f3460; background: #eef3ff; }
+.societe-item .soc-name { font-weight: bold; font-size: 13px; }
+.societe-item .soc-sub  { font-size: 11px; color: #888; }
+.relance-preview { background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px; padding: 14px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+.soc-logo-section { border: 1px solid #eee; border-radius: 8px; padding: 14px; margin-top: 14px; background: #fafafa; }
+.soc-logo-section h4 { font-size: 12px; color: #1a1a2e; margin-bottom: 10px; text-transform: uppercase; font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+#print-area { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 10mm 12mm 10mm 12mm; }
+  body > * { display: none !important; }
+  #print-area {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 186mm !important;
+    height: 257mm !important;
+    font-family: Arial, sans-serif;
+    color: #000;
+    background: white !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    overflow: hidden !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <h1>📋 SUIVI DE FACTURATION</h1>
+  <div class="nav-btns">
+    <select id="sel-societe" onchange="changeSociete()"></select>
+    <button id="btn-nav-list" class="active" onclick="showView('list')">🔍 Factures</button>
+    <button id="btn-nav-new" onclick="newFacture()">➕ Nouvelle</button>
+    <button onclick="openModalSocietes()">🏢 Sociétés</button>
+  </div>
+</nav>
+
+<div id="view-list" class="view active">
+  <div class="stats-row">
+    <div class="stat-card">    <div class="val" id="s-total">0</div><div class="lbl">Total Factures</div></div>
+    <div class="stat-card b2"> <div class="val" id="s-payee">0</div><div class="lbl">Payées</div></div>
+    <div class="stat-card b3"> <div class="val" id="s-attente">0</div><div class="lbl">En attente</div></div>
+    <div class="stat-card b5"> <div class="val" id="s-retard">0</div><div class="lbl">En retard</div></div>
+    <div class="stat-card b4"> <div class="val" id="s-ca">0 MAD</div><div class="lbl">CA Total TTC</div></div>
+  </div>
+  <div class="search-bar">
+    <input type="text"   id="q-num"    placeholder="🔎 N° / Voucher..."  oninput="doFilter()">
+    <input type="text"   id="q-client" placeholder="🏢 Client..."         oninput="doFilter()">
+    <input type="date"   id="q-df"     onchange="doFilter()">
+    <input type="date"   id="q-dt"     onchange="doFilter()">
+    <input type="number" id="q-min"    placeholder="Min MAD" step="0.01"  oninput="doFilter()" style="min-width:90px">
+    <input type="number" id="q-max"    placeholder="Max MAD" step="0.01"  oninput="doFilter()" style="min-width:90px">
+    <select id="q-statut" onchange="doFilter()">
+      <option value="">-- Tous statuts --</option>
+      <option value="brouillon">Brouillon</option>
+      <option value="envoyee">Envoyée</option>
+      <option value="payee">Payée</option>
+      <option value="retard">En retard</option>
+    </select>
+    <button onclick="resetFilter()">↺ Reset</button>
+    <button class="btn-export" onclick="exportCSV()">📥 CSV</button>
+    <button class="btn-export" style="background:#e67e22" onclick="checkRelances()">🔔 Relances</button>
+  </div>
+  <table class="main-table">
+    <thead><tr>
+      <th>N° Facture</th><th>Date</th><th>Client</th>
+      <th>Dossier / Voucher</th><th>Total TTC</th><th>Statut</th><th>Actions</th>
+    </tr></thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<div id="view-form" class="view">
+  <div class="form-card">
+    <h3>📄 INFORMATIONS FACTURE</h3>
+    <div class="form-grid">
+      <div class="fg"><label>N° Facture *</label><input type="text" id="f-num"></div>
+      <div class="fg"><label>Date *</label><input type="date" id="f-date"></div>
+      <div class="fg"><label>Statut</label>
+        <select id="f-statut">
+          <option value="brouillon">Brouillon</option>
+          <option value="envoyee">Envoyée</option>
+          <option value="payee">Payée</option>
+          <option value="retard">En retard</option>
+        </select>
+      </div>
+      <div class="fg"><label>Mode de paiement</label><input type="text" id="f-mode"></div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <h3>🖼️ LOGO EN-TÊTE FACTURE</h3>
+    <div id="logo-soc-banner" class="logo-soc-banner" style="display:none">
+      <div style="display:flex;align-items:center;gap:10px">
+        <img id="logo-soc-thumb" src="" style="max-height:40px;max-width:150px;object-fit:contain;border-radius:4px">
+        <div>
+          <div style="font-size:12px;font-weight:bold;color:#0f3460">🏢 Logo société chargé automatiquement</div>
+          <div id="logo-soc-name" style="font-size:11px;color:#888"></div>
+        </div>
+      </div>
+      <button onclick="reloadSocLogo()" style="background:#17a589;color:white;border:none;padding:6px 13px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:bold">↺ Recharger</button>
+    </div>
+    <div id="logo-zone" class="logo-upload-zone" onclick="document.getElementById('logo-file-input').click()">
+      <input type="file" id="logo-file-input" accept="image/*" onchange="handleLogoUpload(event)">
+      <div id="logo-placeholder">
+        <div style="font-size:36px;margin-bottom:8px">🖼️</div>
+        <div style="font-weight:bold;color:#0f3460;font-size:14px">Cliquez pour insérer votre logo</div>
+        <div style="font-size:12px;color:#999;margin-top:4px">PNG, JPG, SVG — Max 2MB</div>
+      </div>
+      <div id="logo-loaded" style="display:none">
+        <div class="logo-preview-wrap">
+          <img id="logo-img-preview" src="" alt="Logo" style="max-height:150px;max-width:260px">
+          <div>
+            <div id="logo-filename" style="font-weight:bold;color:#1a1a2e;font-size:13px"></div>
+            <div id="logo-dims"     style="color:#888;font-size:11px;margin-top:2px"></div>
+            <div id="logo-src-tag"  style="font-size:11px;margin-top:4px"></div>
+          </div>
+        </div>
+        <div class="logo-controls" onclick="event.stopPropagation()">
+          <button class="btn-logo-change"      onclick="document.getElementById('logo-file-input').click()">🔄 Changer</button>
+          <button class="btn-logo-remove"      onclick="removeLogo()">🗑️ Supprimer</button>
+          <button class="btn-logo-savedefault" id="btn-save-def" onclick="saveLogoAsDefault()">💾 Sauvegarder comme défaut</button>
+        </div>
+        <div class="logo-size-group" onclick="event.stopPropagation()">
+          <strong>Hauteur :</strong>
+          <input type="range" id="logo-height-range" min="30" max="150" value="80" oninput="updateLogoHeight(this.value)">
+          <span id="logo-height-val">80 px</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <h3>🏢 CLIENT</h3>
+    <div class="form-grid">
+      <div class="fg"><label>Nom Client *</label><input type="text" id="f-cnom"></div>
+      <div class="fg"><label>Adresse</label><input type="text" id="f-cadr"></div>
+      <div class="fg"><label>ICE</label><input type="text" id="f-cice"></div>
+    </div>
+  </div>
+  <div class="form-card">
+    <h3>📁 RÉFÉRENCE DOSSIER</h3>
+    <div class="form-grid">
+      <div class="fg"><label>Dossier / Circuit</label><input type="text" id="f-dossier"></div>
+      <div class="fg"><label>N° Voucher</label><input type="text" id="f-voucher"></div>
+    </div>
+  </div>
+  <div class="form-card">
+    <h3>📝 LIGNES DE FACTURE</h3>
+    <div class="lignes-wrap">
+      <table class="ltable">
+        <thead><tr>
+          <th style="width:38%">Description</th>
+          <th style="width:14%">PU (MAD)</th>
+          <th style="width:9%">PAX</th>
+          <th style="width:9%">NT</th>
+          <th style="width:15%">TOTAL (MAD)</th>
+          <th style="width:5%"></th>
+        </tr></thead>
+        <tbody id="ltbody"></tbody>
+      </table>
+    </div>
+    <button class="btn-add" onclick="addLigne()">+ Ajouter une ligne</button>
+    <div class="totaux-wrap">
+      <table class="totaux-box">
+        <tr class="trow-ttc">
+          <td style="text-align:right">TOTAL TTC :</td>
+          <td style="text-align:right" id="t-ttc">0,00 MAD</td>
+        </tr>
+        <tr class="trow-dont">
+          <td style="text-align:right">Dont TVA <input class="tva-input" type="number" id="f-tva" value="10" min="0" max="100" oninput="calcTotaux()"> % :</td>
+          <td style="text-align:right" id="t-tva">0,00</td>
+        </tr>
+      </table>
+    </div>
+    <div style="margin-top:16px">
+      <div class="lettres-label">✍️ Arrêté la présente facture à la somme de :</div>
+      <div class="lettres-box" id="f-lettres">--</div>
+    </div>
+  </div>
+  <div class="form-card">
+    <h3>💳 PAIEMENT & BANQUE</h3>
+    <div class="form-grid">
+      <div class="fg"><label>RIB</label><input type="text" id="f-rib"></div>
+      <div class="fg"><label>Chèques à l'ordre de</label><input type="text" id="f-ordre"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- SECTION SIGNATURE                      -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="form-card">
+    <h3>✍️ SIGNATURE</h3>
+    <div class="sig-toggle-row">
+      <input type="checkbox" id="f-sig-enabled" checked onchange="toggleSigSection()">
+      <label for="f-sig-enabled">Afficher la signature sur la facture imprimée</label>
+    </div>
+    <div id="sig-section">
+      <div id="sig-zone" class="sig-upload-zone" onclick="document.getElementById('sig-file-input').click()">
+        <input type="file" id="sig-file-input" accept="image/*" onchange="handleSigUpload(event)">
+        <div id="sig-placeholder">
+          <div style="font-size:36px;margin-bottom:8px">✍️</div>
+          <div style="font-weight:bold;color:#6c3483;font-size:14px">Cliquez pour insérer une signature</div>
+          <div style="font-size:12px;color:#999;margin-top:4px">PNG, JPG — Fond blanc ou transparent recommandé</div>
+        </div>
+        <div id="sig-loaded" style="display:none">
+          <div class="sig-preview-wrap">
+            <img id="sig-img-preview" src="" alt="Signature" style="max-height:120px;max-width:240px">
+            <div>
+              <div id="sig-filename" style="font-weight:bold;color:#1a1a2e;font-size:13px"></div>
+              <div id="sig-src-tag" style="font-size:11px;margin-top:4px"></div>
+              <div style="font-size:11px;color:#666;margin-top:6px">La signature sera placée dans la zone centrale de la facture.</div>
+            </div>
+          </div>
+          <div class="sig-controls" onclick="event.stopPropagation()">
+            <button style="background:#8e44ad;color:white" onclick="document.getElementById('sig-file-input').click()">🔄 Changer</button>
+            <button style="background:#e94560;color:white" onclick="removeSig()">🗑️ Supprimer</button>
+            <button style="background:#e67e22;color:white" onclick="saveSigAsDefault()">💾 Sauvegarder comme défaut</button>
+          </div>
+          <div class="sig-size-group" onclick="event.stopPropagation()">
+            <strong>Hauteur :</strong>
+            <input type="range" id="sig-height-range" min="30" max="150" value="70" oninput="updateSigHeight(this.value)">
+            <span id="sig-height-val">70 px</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- ══════════════════════════════════════ -->
+
+  <div class="form-card">
+    <h3>🏨 PIED DE PAGE</h3>
+    <div class="fg"><label>Mentions légales</label><textarea id="f-mentions" rows="3"></textarea></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn-cancel" onclick="showView('list')">✕ Annuler</button>
+    <button class="btn-save"   onclick="saveFacture()">💾 Enregistrer</button>
+    <button class="btn-save"   style="background:#17a589" onclick="doPrint()">🖨️ Imprimer</button>
+  </div>
+</div>
+
+<!-- MODAL SOCIÉTÉS -->
+<div class="modal-overlay" id="modal-societes">
+  <div class="modal-box">
+    <h2>🏢 Gestion Multi-Société</h2>
+    <div class="societe-list" id="societe-list"></div>
+    <hr style="margin:14px 0;border-color:#eee">
+    <h3 style="font-size:13px;color:#1a1a2e;margin-bottom:12px">➕ Ajouter / Modifier</h3>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="fg"><label>Nom société *</label><input type="text" id="soc-nom"></div>
+      <div class="fg"><label>Sous-titre</label><input type="text" id="soc-sub"></div>
+      <div class="fg"><label>RIB par défaut</label><input type="text" id="soc-rib"></div>
+      <div class="fg"><label>Ordre chèque</label><input type="text" id="soc-ordre"></div>
+      <div class="fg" style="grid-column:1/-1"><label>Mentions légales</label><textarea id="soc-mentions" rows="2"></textarea></div>
+      <div class="fg"><label>Préfixe N° Facture</label><input type="text" id="soc-prefix"></div>
+      <div class="fg"><label>Prochain N° séquence</label><input type="number" id="soc-seq" min="1"></div>
+    </div>
+    <div class="soc-logo-section">
+      <h4>🖼️ Logo société par défaut</h4>
+      <div id="soc-logo-zone" class="logo-upload-zone" onclick="document.getElementById('soc-logo-input').click()">
+        <input type="file" id="soc-logo-input" accept="image/*" onchange="handleSocLogoUpload(event)">
+        <div id="soc-logo-placeholder">
+          <div style="font-size:28px;margin-bottom:6px">🖼️</div>
+          <div style="font-size:13px;font-weight:bold;color:#0f3460">Cliquez pour ajouter le logo</div>
+          <div style="font-size:11px;color:#999;margin-top:3px">PNG, JPG, SVG — Max 2MB</div>
+        </div>
+        <div id="soc-logo-loaded" style="display:none">
+          <div class="logo-preview-wrap">
+            <img id="soc-logo-preview" src="" alt="Logo Société" style="max-height:150px;max-width:220px">
+            <div>
+              <div id="soc-logo-filename" style="font-weight:bold;color:#1a1a2e;font-size:13px"></div>
+              <div style="color:#17a589;font-size:11px;margin-top:4px">✅ Logo par défaut société</div>
+            </div>
+          </div>
+          <div class="logo-controls" onclick="event.stopPropagation()">
+            <button class="btn-logo-change" onclick="document.getElementById('soc-logo-input').click()">🔄 Changer</button>
+            <button class="btn-logo-remove" onclick="removeSocLogo()">🗑️ Supprimer</button>
+          </div>
+          <div class="logo-size-group" onclick="event.stopPropagation()">
+            <strong>Hauteur :</strong>
+            <input type="range" id="soc-logo-height-range" min="30" max="150" value="80" oninput="updateSocLogoHeight(this.value)">
+            <span id="soc-logo-height-val">80 px</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Signature par défaut dans société -->
+    <div class="soc-logo-section" style="border-color:#d5a8f0;background:#faf6ff;margin-top:10px">
+      <h4 style="color:#6c3483">✍️ Signature par défaut société</h4>
+      <div id="soc-sig-zone" class="sig-upload-zone" onclick="document.getElementById('soc-sig-input').click()">
+        <input type="file" id="soc-sig-input" accept="image/*" onchange="handleSocSigUpload(event)">
+        <div id="soc-sig-placeholder">
+          <div style="font-size:24px;margin-bottom:6px">✍️</div>
+          <div style="font-size:13px;font-weight:bold;color:#6c3483">Cliquez pour ajouter la signature</div>
+          <div style="font-size:11px;color:#999;margin-top:3px">PNG, JPG — Fond transparent recommandé</div>
+        </div>
+        <div id="soc-sig-loaded" style="display:none">
+          <div class="sig-preview-wrap">
+            <img id="soc-sig-preview" src="" alt="Signature" style="max-height:100px;max-width:200px">
+            <div>
+              <div id="soc-sig-filename" style="font-weight:bold;color:#1a1a2e;font-size:13px"></div>
+              <div style="color:#27ae60;font-size:11px;margin-top:4px">✅ Signature par défaut société</div>
+            </div>
+          </div>
+          <div class="sig-controls" onclick="event.stopPropagation()">
+            <button style="background:#8e44ad;color:white" onclick="document.getElementById('soc-sig-input').click()">🔄 Changer</button>
+            <button style="background:#e94560;color:white" onclick="removeSocSig()">🗑️ Supprimer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <input type="hidden" id="soc-edit-id">
+    <div class="modal-actions">
+      <button onclick="closeModal('modal-societes')" style="background:#aaa;color:white">Fermer</button>
+      <button onclick="saveSociete()" style="background:#0f3460;color:white">💾 Enregistrer société</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RELANCES -->
+<div class="modal-overlay" id="modal-relances">
+  <div class="modal-box">
+    <h2>🔔 Relances — Factures en retard</h2>
+    <div id="relance-list"></div>
+    <div class="modal-actions">
+      <button onclick="closeModal('modal-relances')" style="background:#aaa;color:white">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="print-area"></div>
+
+<script>
+// ── DEFAULT SIGNATURE (pre-loaded from upload) ──
+var DEFAULT_SIGNATURE = 'data:image/png;base64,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';
+
+function loadDB()    { return JSON.parse(localStorage.getItem('factures_v5') || '[]'); }
+function saveDB(d)   { localStorage.setItem('factures_v5', JSON.stringify(d)); }
+function loadSocs()  { return JSON.parse(localStorage.getItem('societes_v1') || '[]'); }
+function saveSocs(d) { localStorage.setItem('societes_v1', JSON.stringify(d)); }
+
+var DB=loadDB(), SOCS=loadSocs(), editId=null;
+var curSocId=parseInt(localStorage.getItem('cur_soc')||'0');
+var curLogoData=null, curLogoHeight=80;
+var socLogoTemp=null, socLogoHeightTemp=80;
+// ── Signature state ──
+var curSigData=null, curSigHeight=70, curSigEnabled=true;
+var socSigTemp=null;
+
+if(SOCS.length===0){
+  SOCS.push({id:1,nom:'KAAN HOTELS',sub:'H O T E L S  &  M O R E',
+    rib:'007 780 0001261000005035 90',ordre:'STE HOTELIERE ATLANTIS',
+    mentions:'S.A. AU CAPITAL DE 19.000.000,00 DH – SIEGE SOCIAL : KAAN HOTEL , BD HASSAN 1ER – CASABLANCA – MAROC\nTEL: (00212) 522 42 74 70 FAX: (00212) 5 22 90 76  R.C N° 37 491 - ITP N° 35 500 525 I.F N° 01 084 873',
+    prefix:'',seq:1,logo:null,logoHeight:80,
+    signature:DEFAULT_SIGNATURE,sigHeight:70});
+  saveSocs(SOCS); curSocId=1; localStorage.setItem('cur_soc','1');
+}
+
+function getCurSoc(){return SOCS.find(function(s){return s.id===curSocId;})||SOCS[0];}
+function renderSocSelect(){document.getElementById('sel-societe').innerHTML=SOCS.map(function(s){return'<option value="'+s.id+'"'+(s.id===curSocId?' selected':'')+'>🏢 '+s.nom+'</option>';}).join('');}
+function changeSociete(){curSocId=parseInt(document.getElementById('sel-societe').value);localStorage.setItem('cur_soc',curSocId);renderList();}
+
+function showView(v){
+  document.querySelectorAll('.view').forEach(function(el){el.classList.remove('active');});
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('btn-nav-list').classList.toggle('active',v==='list');
+  document.getElementById('btn-nav-new').classList.toggle('active',v==='form');
+  if(v==='list')renderList();
+}
+
+function handleLogoUpload(e){
+  var file=e.target.files[0];if(!file)return;if(file.size>2*1024*1024){alert('Max 2MB');return;}
+  var r=new FileReader();r.onload=function(ev){
+    curLogoData=ev.target.result;
+    var img=new Image();img.onload=function(){document.getElementById('logo-dims').textContent=img.width+'×'+img.height+' px';};img.src=curLogoData;
+    document.getElementById('logo-img-preview').src=curLogoData;
+    document.getElementById('logo-filename').textContent=file.name;
+    document.getElementById('logo-src-tag').innerHTML='<span style="color:#e67e22">⚠️ Non sauvegardé</span>';
+    document.getElementById('logo-placeholder').style.display='none';
+    document.getElementById('logo-loaded').style.display='block';
+    document.getElementById('logo-zone').classList.add('has-logo');
+  };r.readAsDataURL(file);e.target.value='';
+}
+function removeLogo(){curLogoData=null;document.getElementById('logo-img-preview').src='';document.getElementById('logo-placeholder').style.display='block';document.getElementById('logo-loaded').style.display='none';document.getElementById('logo-zone').classList.remove('has-logo');document.getElementById('logo-soc-banner').style.display='none';}
+function updateLogoHeight(v){curLogoHeight=parseInt(v);document.getElementById('logo-height-val').textContent=v+' px';document.getElementById('logo-img-preview').style.maxHeight=v+'px';}
+function setLogoUI(d,h){
+  curLogoData=d||null;curLogoHeight=h||80;
+  if(curLogoData){
+    document.getElementById('logo-img-preview').src=curLogoData;
+    document.getElementById('logo-img-preview').style.maxHeight=curLogoHeight+'px';
+    document.getElementById('logo-filename').textContent='Logo chargé';
+    document.getElementById('logo-dims').textContent='';
+    document.getElementById('logo-placeholder').style.display='none';
+    document.getElementById('logo-loaded').style.display='block';
+    document.getElementById('logo-zone').classList.add('has-logo');
+    document.getElementById('logo-height-range').value=curLogoHeight;
+    document.getElementById('logo-height-val').textContent=curLogoHeight+' px';
+  }else{removeLogo();}
+}
+function showSocBanner(soc){var b=document.getElementById('logo-soc-banner');if(soc&&soc.logo){b.style.display='flex';document.getElementById('logo-soc-thumb').src=soc.logo;document.getElementById('logo-soc-name').textContent=soc.nom+' — logo par défaut actif';}else{b.style.display='none';}}
+function reloadSocLogo(){var soc=getCurSoc();if(!soc.logo){alert('Aucun logo enregistré.');return;}setLogoUI(soc.logo,soc.logoHeight||80);document.getElementById('logo-src-tag').innerHTML='<span style="color:#17a589">✅ Logo par défaut</span>';showSocBanner(soc);}
+function saveLogoAsDefault(){if(!curLogoData)return;var soc=getCurSoc();soc.logo=curLogoData;soc.logoHeight=curLogoHeight;saveSocs(SOCS);var btn=document.getElementById('btn-save-def'),orig=btn.textContent;btn.textContent='✅ Sauvegardé!';btn.style.background='#17a589';setTimeout(function(){btn.textContent=orig;btn.style.background='';btn.className='btn-logo-savedefault';},2500);document.getElementById('logo-src-tag').innerHTML='<span style="color:#17a589">✅ Logo par défaut société — sauvegardé</span>';showSocBanner(soc);}
+
+function handleSocLogoUpload(e){var file=e.target.files[0];if(!file)return;if(file.size>2*1024*1024){alert('Max 2MB');return;}var r=new FileReader();r.onload=function(ev){socLogoTemp=ev.target.result;document.getElementById('soc-logo-preview').src=socLogoTemp;document.getElementById('soc-logo-filename').textContent=file.name;document.getElementById('soc-logo-placeholder').style.display='none';document.getElementById('soc-logo-loaded').style.display='block';document.getElementById('soc-logo-zone').classList.add('has-logo');};r.readAsDataURL(file);e.target.value='';}
+function removeSocLogo(){socLogoTemp=null;document.getElementById('soc-logo-preview').src='';document.getElementById('soc-logo-filename').textContent='';document.getElementById('soc-logo-placeholder').style.display='block';document.getElementById('soc-logo-loaded').style.display='none';document.getElementById('soc-logo-zone').classList.remove('has-logo');}
+function updateSocLogoHeight(v){socLogoHeightTemp=parseInt(v);document.getElementById('soc-logo-height-val').textContent=v+' px';document.getElementById('soc-logo-preview').style.maxHeight=v+'px';}
+function setSocLogoUI(d,h){
+  socLogoTemp=d||null;socLogoHeightTemp=h||80;
+  if(socLogoTemp){
+    document.getElementById('soc-logo-preview').src=socLogoTemp;
+    document.getElementById('soc-logo-preview').style.maxHeight=socLogoHeightTemp+'px';
+    document.getElementById('soc-logo-filename').textContent='Logo chargé';
+    document.getElementById('soc-logo-placeholder').style.display='none';
+    document.getElementById('soc-logo-loaded').style.display='block';
+    document.getElementById('soc-logo-zone').classList.add('has-logo');
+    document.getElementById('soc-logo-height-range').value=socLogoHeightTemp;
+    document.getElementById('soc-logo-height-val').textContent=socLogoHeightTemp+' px';
+  }else{removeSocLogo();}
+}
+
+// ══════════════════════════════════════
+// SIGNATURE FUNCTIONS
+// ══════════════════════════════════════
+function toggleSigSection(){
+  curSigEnabled=document.getElementById('f-sig-enabled').checked;
+  document.getElementById('sig-section').style.opacity=curSigEnabled?'1':'0.4';
+  document.getElementById('sig-section').style.pointerEvents=curSigEnabled?'auto':'none';
+}
+
+function handleSigUpload(e){
+  var file=e.target.files[0];if(!file)return;if(file.size>2*1024*1024){alert('Max 2MB');return;}
+  var r=new FileReader();r.onload=function(ev){
+    curSigData=ev.target.result;
+    document.getElementById('sig-img-preview').src=curSigData;
+    document.getElementById('sig-img-preview').style.maxHeight=curSigHeight+'px';
+    document.getElementById('sig-filename').textContent=file.name;
+    document.getElementById('sig-src-tag').innerHTML='<span style="color:#e67e22">⚠️ Non sauvegardé comme défaut</span>';
+    document.getElementById('sig-placeholder').style.display='none';
+    document.getElementById('sig-loaded').style.display='block';
+    document.getElementById('sig-zone').classList.add('has-sig');
+  };r.readAsDataURL(file);e.target.value='';
+}
+
+function removeSig(){
+  curSigData=null;
+  document.getElementById('sig-img-preview').src='';
+  document.getElementById('sig-placeholder').style.display='block';
+  document.getElementById('sig-loaded').style.display='none';
+  document.getElementById('sig-zone').classList.remove('has-sig');
+}
+
+function updateSigHeight(v){
+  curSigHeight=parseInt(v);
+  document.getElementById('sig-height-val').textContent=v+' px';
+  document.getElementById('sig-img-preview').style.maxHeight=v+'px';
+}
+
+function setSigUI(d,h,enabled){
+  curSigData=d||null;
+  curSigHeight=h||70;
+  curSigEnabled=(enabled===undefined)?true:enabled;
+  document.getElementById('f-sig-enabled').checked=curSigEnabled;
+  document.getElementById('sig-section').style.opacity=curSigEnabled?'1':'0.4';
+  document.getElementById('sig-section').style.pointerEvents=curSigEnabled?'auto':'none';
+  if(curSigData){
+    document.getElementById('sig-img-preview').src=curSigData;
+    document.getElementById('sig-img-preview').style.maxHeight=curSigHeight+'px';
+    document.getElementById('sig-filename').textContent='Signature chargée';
+    document.getElementById('sig-src-tag').innerHTML='<span style="color:#27ae60">✅ Signature active</span>';
+    document.getElementById('sig-placeholder').style.display='none';
+    document.getElementById('sig-loaded').style.display='block';
+    document.getElementById('sig-zone').classList.add('has-sig');
+    document.getElementById('sig-height-range').value=curSigHeight;
+    document.getElementById('sig-height-val').textContent=curSigHeight+' px';
+  }else{removeSig();}
+}
+
+function saveSigAsDefault(){
+  if(!curSigData)return;
+  var soc=getCurSoc();
+  soc.signature=curSigData;soc.sigHeight=curSigHeight;
+  saveSocs(SOCS);
+  document.getElementById('sig-src-tag').innerHTML='<span style="color:#27ae60">✅ Signature par défaut société — sauvegardée</span>';
+  alert('✅ Signature sauvegardée comme défaut !');
+}
+
+// Société signature
+function handleSocSigUpload(e){
+  var file=e.target.files[0];if(!file)return;if(file.size>2*1024*1024){alert('Max 2MB');return;}
+  var r=new FileReader();r.onload=function(ev){
+    socSigTemp=ev.target.result;
+    document.getElementById('soc-sig-preview').src=socSigTemp;
+    document.getElementById('soc-sig-filename').textContent=file.name;
+    document.getElementById('soc-sig-placeholder').style.display='none';
+    document.getElementById('soc-sig-loaded').style.display='block';
+    document.getElementById('soc-sig-zone').classList.add('has-sig');
+  };r.readAsDataURL(file);e.target.value='';
+}
+function removeSocSig(){
+  socSigTemp=null;
+  document.getElementById('soc-sig-preview').src='';
+  document.getElementById('soc-sig-filename').textContent='';
+  document.getElementById('soc-sig-placeholder').style.display='block';
+  document.getElementById('soc-sig-loaded').style.display='none';
+  document.getElementById('soc-sig-zone').classList.remove('has-sig');
+}
+function setSocSigUI(d){
+  socSigTemp=d||null;
+  if(socSigTemp){
+    document.getElementById('soc-sig-preview').src=socSigTemp;
+    document.getElementById('soc-sig-filename').textContent='Signature chargée';
+    document.getElementById('soc-sig-placeholder').style.display='none';
+    document.getElementById('soc-sig-loaded').style.display='block';
+    document.getElementById('soc-sig-zone').classList.add('has-sig');
+  }else{removeSocSig();}
+}
+// ══════════════════════════════════════
+
+// ── N° FACTURE FORMAT YYMMDD + séquence 3 chiffres ──
+function genNextNum(){
+  var s=getCurSoc();
+  var now=new Date();
+  var yy=String(now.getFullYear()).slice(-2);
+  var mm=String(now.getMonth()+1).padStart(2,'0');
+  var dd=String(now.getDate()).padStart(2,'0');
+  var seq=String(s.seq||1).padStart(3,'0');
+  return (s.prefix||'')+yy+mm+dd+seq;
+}
+function consumeSeq(){var s=getCurSoc();s.seq=(s.seq||1)+1;saveSocs(SOCS);}
+function today(){return new Date().toISOString().split('T')[0];}
+
+function newFacture(){
+  editId=null;resetForm();var soc=getCurSoc();
+  document.getElementById('f-date').value=today();
+  document.getElementById('f-num').value=genNextNum();
+  document.getElementById('f-mode').value='par virement ou chèque bancaire';
+  document.getElementById('f-rib').value=soc.rib||'';
+  document.getElementById('f-ordre').value=soc.ordre||'';
+  document.getElementById('f-mentions').value=soc.mentions||'';
+  if(soc.logo){setLogoUI(soc.logo,soc.logoHeight||80);document.getElementById('logo-src-tag').innerHTML='<span style="color:#17a589">✅ Logo par défaut société</span>';showSocBanner(soc);}else{showSocBanner(null);}
+  // Load default signature
+  var sigSrc=soc.signature||DEFAULT_SIGNATURE;
+  setSigUI(sigSrc,soc.sigHeight||70,true);
+  document.getElementById('sig-src-tag').innerHTML='<span style="color:#27ae60">✅ Signature par défaut société</span>';
+  addLigne();addLigne();showView('form');
+}
+function resetForm(){
+  ['f-num','f-date','f-cnom','f-cadr','f-cice','f-dossier','f-voucher','f-mode','f-rib','f-ordre','f-mentions'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('f-statut').value='brouillon';
+  document.getElementById('f-tva').value='10';
+  document.getElementById('ltbody').innerHTML='';
+  document.getElementById('f-lettres').textContent='--';
+  removeLogo();
+  removeSig();
+  document.getElementById('f-sig-enabled').checked=true;
+  curSigEnabled=true;
+  document.getElementById('sig-section').style.opacity='1';
+  document.getElementById('sig-section').style.pointerEvents='auto';
+}
+
+function addLigne(d){
+  var tbody=document.getElementById('ltbody'),tr=document.createElement('tr');
+  tr.innerHTML='<td><input type="text" placeholder="Description..." value="'+(d?esc(d.description):'')+'"></td><td><input type="number" placeholder="0.00" step="0.01" min="0" value="'+(d&&d.pu?d.pu:'')+'"></td><td><input type="number" placeholder="1" step="1" min="0" value="'+(d&&d.pax?d.pax:'')+'"></td><td><input type="number" placeholder="1" step="1" min="0" value="'+(d&&d.nt?d.nt:'')+'"></td><td><input type="number" class="total-input" readonly step="0.01" value="'+(d&&d.total?d.total:'0.00')+'"></td><td><button class="btn-del" type="button">✕</button></td>';
+  tbody.appendChild(tr);
+  var c=tr.querySelectorAll('input'),iPU=c[1],iPAX=c[2],iNT=c[3],iTOT=c[4];
+  function calc(){var pu=parseFloat(iPU.value)||0,pax=parseFloat(iPAX.value)||1,nt=parseFloat(iNT.value)||1;iTOT.value=(pu>0)?(pu*pax*nt).toFixed(2):'0.00';calcTotaux();}
+  iPU.addEventListener('input',calc);iPAX.addEventListener('input',calc);iNT.addEventListener('input',calc);
+  tr.querySelector('.btn-del').addEventListener('click',function(){tr.remove();calcTotaux();});
+}
+
+function calcTotaux(){
+  var ttc=0;document.querySelectorAll('#ltbody .total-input').forEach(function(i){ttc+=parseFloat(i.value)||0;});
+  var taux=(parseFloat(document.getElementById('f-tva').value)||0)/100;
+  document.getElementById('t-ttc').textContent=fmtMAD(ttc);
+  document.getElementById('t-tva').textContent=(ttc*taux/(1+taux)).toLocaleString('fr-FR',{minimumFractionDigits:2});
+  document.getElementById('f-lettres').textContent=ttc>0?montantEnLettres(ttc):'--';
+}
+
+function nombreEnLettres(n){if(n===0)return'zéro';var u=['','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];var d=['','','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];var r='';if(n>=1000000){var m=Math.floor(n/1000000);r+=nombreEnLettres(m)+' million'+(m>1?'s':'')+' ';n%=1000000;}if(n>=1000){var m=Math.floor(n/1000);r+=(m===1?'mille':nombreEnLettres(m)+' mille')+' ';n%=1000;}if(n>=100){var cv=Math.floor(n/100);r+=(cv===1?'cent':u[cv]+' cent')+(n%100===0&&cv>1?'s':'')+' ';n%=100;}if(n>0){if(n<20){r+=u[n];}else{var di=Math.floor(n/10),un=n%10;if(di===7||di===9){r+=d[di]+'-'+u[10+un];}else if(di===8){r+='quatre-vingt'+(un>0?'-'+u[un]:'s');}else{r+=d[di]+(un===1?'-et-un':(un>0?'-'+u[un]:''));}}}return r.trim();}
+function montantEnLettres(n){var e=Math.floor(n),c=Math.round((n-e)*100);var t=nombreEnLettres(e);t=t.charAt(0).toUpperCase()+t.slice(1)+' dirhams';if(c>0)t+=' et '+nombreEnLettres(c)+' centime'+(c>1?'s':'');return t;}
+function fmtMAD(n){return n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' MAD';}
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function readForm(){
+  var lignes=[];document.querySelectorAll('#ltbody tr').forEach(function(tr){var c=tr.querySelectorAll('input');lignes.push({description:c[0].value,pu:parseFloat(c[1].value)||0,pax:parseFloat(c[2].value)||1,nt:parseFloat(c[3].value)||1,total:parseFloat(c[4].value)||0});});
+  var ttc=lignes.reduce(function(a,l){return a+l.total;},0),taux=(parseFloat(document.getElementById('f-tva').value)||0)/100;
+  return{id:editId||Date.now(),socId:curSocId,numero:document.getElementById('f-num').value.trim(),date:document.getElementById('f-date').value,statut:document.getElementById('f-statut').value,modePaiement:document.getElementById('f-mode').value,clientNom:document.getElementById('f-cnom').value.trim(),clientAdresse:document.getElementById('f-cadr').value,clientIce:document.getElementById('f-cice').value,dossier:document.getElementById('f-dossier').value,voucher:document.getElementById('f-voucher').value,tvaTaux:parseFloat(document.getElementById('f-tva').value)||0,lettres:document.getElementById('f-lettres').textContent,rib:document.getElementById('f-rib').value,ordre:document.getElementById('f-ordre').value,mentions:document.getElementById('f-mentions').value,lignes:lignes,ttc:ttc,tvaAmt:ttc*taux/(1+taux),logo:curLogoData,logoHeight:curLogoHeight,
+  signature:curSigData,sigHeight:curSigHeight,sigEnabled:curSigEnabled};
+}
+
+function saveFacture(){var d=readForm();if(!d.numero||!d.date||!d.clientNom){alert('Champs obligatoires : N° Facture, Date, Nom Client.');return;}if(editId){var i=DB.findIndex(function(f){return f.id===editId;});if(i>=0)DB[i]=d;else DB.push(d);}else{DB.push(d);consumeSeq();}saveDB(DB);alert('✅ Facture enregistrée !');showView('list');}
+
+function editFacture(id){
+  var f=DB.find(function(x){return x.id===id;});if(!f)return;
+  editId=id;
+  document.getElementById('f-num').value=f.numero||'';
+  document.getElementById('f-date').value=f.date||'';
+  document.getElementById('f-statut').value=f.statut||'brouillon';
+  document.getElementById('f-mode').value=f.modePaiement||'';
+  document.getElementById('f-cnom').value=f.clientNom||'';
+  document.getElementById('f-cadr').value=f.clientAdresse||'';
+  document.getElementById('f-cice').value=f.clientIce||'';
+  document.getElementById('f-dossier').value=f.dossier||'';
+  document.getElementById('f-voucher').value=f.voucher||'';
+  document.getElementById('f-tva').value=f.tvaTaux||10;
+  document.getElementById('f-lettres').textContent=f.lettres||'--';
+  document.getElementById('f-rib').value=f.rib||'';
+  document.getElementById('f-ordre').value=f.ordre||'';
+  document.getElementById('f-mentions').value=f.mentions||'';
+  document.getElementById('ltbody').innerHTML='';
+  (f.lignes||[]).forEach(function(l){addLigne(l);});
+  calcTotaux();
+  setLogoUI(f.logo||null,f.logoHeight||80);
+  if(f.logo){document.getElementById('logo-src-tag').innerHTML='<span style="color:#17a589">✅ Logo sauvegardé</span>';showSocBanner(getCurSoc());}
+  // Restore signature
+  var sigSrc=f.signature||(getCurSoc().signature||DEFAULT_SIGNATURE);
+  setSigUI(sigSrc,f.sigHeight||70,f.sigEnabled!==false);
+  if(sigSrc)document.getElementById('sig-src-tag').innerHTML='<span style="color:#27ae60">✅ Signature sauvegardée</span>';
+  showView('form');
+}
+
+function duplicateFacture(id){
+  var f=DB.find(function(x){return x.id===id;});if(!f)return;
+  editId=null;resetForm();
+  document.getElementById('f-num').value=genNextNum();
+  document.getElementById('f-date').value=today();
+  document.getElementById('f-statut').value='brouillon';
+  document.getElementById('f-mode').value=f.modePaiement||'';
+  document.getElementById('f-cnom').value=f.clientNom||'';
+  document.getElementById('f-cadr').value=f.clientAdresse||'';
+  document.getElementById('f-cice').value=f.clientIce||'';
+  document.getElementById('f-dossier').value=f.dossier||'';
+  document.getElementById('f-voucher').value=f.voucher||'';
+  document.getElementById('f-tva').value=f.tvaTaux||10;
+  document.getElementById('f-rib').value=f.rib||'';
+  document.getElementById('f-ordre').value=f.ordre||'';
+  document.getElementById('f-mentions').value=f.mentions||'';
+  (f.lignes||[]).forEach(function(l){addLigne(l);});
+  calcTotaux();
+  setLogoUI(f.logo||null,f.logoHeight||80);
+  var sigSrc=f.signature||(getCurSoc().signature||DEFAULT_SIGNATURE);
+  setSigUI(sigSrc,f.sigHeight||70,f.sigEnabled!==false);
+  showView('form');
+}
+
+function delFacture(id){if(!confirm('Supprimer ?'))return;DB=DB.filter(function(f){return f.id!==id;});saveDB(DB);renderList();}
+
+function doFilter(){var num=document.getElementById('q-num').value.toLowerCase(),cli=document.getElementById('q-client').value.toLowerCase(),df=document.getElementById('q-df').value,dt=document.getElementById('q-dt').value,st=document.getElementById('q-statut').value,mn=parseFloat(document.getElementById('q-min').value)||0,mx=parseFloat(document.getElementById('q-max').value)||Infinity;renderList(DB.filter(function(f){return(f.socId===curSocId)&&(!num||(f.numero||'').toLowerCase().includes(num)||(f.voucher||'').toLowerCase().includes(num))&&(!cli||(f.clientNom||'').toLowerCase().includes(cli))&&(!df||f.date>=df)&&(!dt||f.date<=dt)&&(!st||f.statut===st)&&(f.ttc||0)>=mn&&(f.ttc||0)<=mx;}));}
+function resetFilter(){['q-num','q-client','q-df','q-dt','q-min','q-max'].forEach(function(id){document.getElementById(id).value='';});document.getElementById('q-statut').value='';renderList();}
+
+function renderList(data){
+  if(!data)data=DB.filter(function(f){return f.socId===curSocId;});
+  var tbody=document.getElementById('tbody');
+  if(!data.length){tbody.innerHTML='<tr class="empty-row"><td colspan="7">Aucune facture.</td></tr>';updateStats();return;}
+  tbody.innerHTML=data.map(function(f){var dt=f.date?new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'):'';var isRetard=(f.statut==='retard'||(f.statut==='envoyee'&&f.date<today()));return'<tr'+(isRetard?' style="background:#fff5f5"':'')+'>'+
+    '<td><strong>'+esc(f.numero)+'</strong></td><td>'+dt+'</td><td>'+esc(f.clientNom)+'</td>'+
+    '<td>'+esc(f.dossier||'')+(f.voucher?'<br><small style="color:#999">V: '+esc(f.voucher)+'</small>':'')+'</td>'+
+    '<td><strong>'+fmtMAD(f.ttc||0)+'</strong></td>'+
+    '<td><span class="badge '+f.statut+'">'+f.statut+'</span></td>'+
+    '<td><button class="btn-action btn-edit" onclick="editFacture('+f.id+')">✏️</button>'+
+    '<button class="btn-action btn-duplicate" onclick="duplicateFacture('+f.id+')">⧉</button>'+
+    '<button class="btn-action btn-print" onclick="printById('+f.id+')">🖨️</button>'+
+    '<button class="btn-action btn-delete" onclick="delFacture('+f.id+')">🗑️</button></td></tr>';}).join('');
+  updateStats(data);
+}
+function updateStats(){var all=DB.filter(function(f){return f.socId===curSocId;});document.getElementById('s-total').textContent=all.length;document.getElementById('s-payee').textContent=all.filter(function(f){return f.statut==='payee';}).length;document.getElementById('s-attente').textContent=all.filter(function(f){return f.statut==='envoyee';}).length;document.getElementById('s-retard').textContent=all.filter(function(f){return f.statut==='retard';}).length;document.getElementById('s-ca').textContent=all.reduce(function(a,f){return a+(f.ttc||0);},0).toLocaleString('fr-FR',{maximumFractionDigits:0})+' MAD';}
+
+function exportCSV(){var data=DB.filter(function(f){return f.socId===curSocId;});if(!data.length){alert('Aucune facture.');return;}var h=['N° Facture','Date','Client','Adresse','ICE','Dossier','Voucher','Statut','TVA %','Total TTC','TVA Montant','Mode Paiement','RIB'];var rows=data.map(function(f){return[f.numero,f.date,f.clientNom,f.clientAdresse,f.clientIce,f.dossier,f.voucher,f.statut,f.tvaTaux,(f.ttc||0).toFixed(2),(f.tvaAmt||0).toFixed(2),f.modePaiement,f.rib].map(function(v){return'"'+(String(v||'').replace(/"/g,'""'))+'"';}).join(';');});var csv='\uFEFF'+h.map(function(x){return'"'+x+'"';}).join(';')+'\n'+rows.join('\n');var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='factures_'+getCurSoc().nom.replace(/\s/g,'_')+'_'+today()+'.csv';a.click();URL.revokeObjectURL(url);}
+
+function checkRelances(){var retard=DB.filter(function(f){return f.socId===curSocId&&(f.statut==='retard'||(f.statut==='envoyee'&&f.date<today()));});var c=document.getElementById('relance-list');if(!retard.length){c.innerHTML='<p style="color:#17a589;font-weight:bold;padding:16px 0">✅ Aucune facture en retard.</p>';}else{c.innerHTML=retard.map(function(f){var soc=getCurSoc();var msg='Objet : Relance facture n°'+f.numero+'\n\nBonjour,\n\nNous vous contactons concernant la facture n°'+f.numero+' du '+(f.date?new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'):'')+' d\'un montant de '+fmtMAD(f.ttc||0)+', adressée à '+f.clientNom+'.\n\nCette facture reste à ce jour impayée.\n\nMode de paiement : '+(f.modePaiement||'')+'\nRIB : '+(f.rib||'')+'\n\nCordialement,\n'+soc.nom;return'<div style="margin-bottom:18px"><div style="font-weight:bold;font-size:13px;margin-bottom:6px;color:#e94560">📄 Facture n°'+esc(f.numero)+' — '+esc(f.clientNom)+' — '+fmtMAD(f.ttc||0)+'</div><div class="relance-preview">'+esc(msg)+'</div><div style="margin-top:6px;display:flex;gap:8px"><button onclick="copyRelance(this)" data-txt="'+esc(msg)+'" style="background:#0f3460;color:white;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px">📋 Copier</button><button onclick="markPaid('+f.id+')" style="background:#17a589;color:white;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px">✅ Marquer payée</button></div></div>';}).join('<hr>');}openModal('modal-relances');}
+function copyRelance(btn){var txt=btn.getAttribute('data-txt').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"');navigator.clipboard.writeText(txt).then(function(){btn.textContent='✅ Copié!';setTimeout(function(){btn.textContent='📋 Copier';},2000);});}
+function markPaid(id){var f=DB.find(function(x){return x.id===id;});if(f){f.statut='payee';saveDB(DB);checkRelances();renderList();}}
+
+function openModalSocietes(){
+  renderSocieteList();
+  document.getElementById('soc-edit-id').value='';
+  ['soc-nom','soc-sub','soc-rib','soc-ordre','soc-mentions','soc-prefix'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('soc-seq').value='1';
+  setSocLogoUI(null,80);
+  setSocSigUI(null);
+  openModal('modal-societes');
+}
+function renderSocieteList(){document.getElementById('societe-list').innerHTML=SOCS.map(function(s){var thumb=s.logo?'<img src="'+s.logo+'" style="height:30px;margin-right:8px;vertical-align:middle;border-radius:3px;border:1px solid #eee">':'';var sigBadge=s.signature?'<span style="font-size:10px;color:#8e44ad;margin-left:6px">✍️</span>':'';return'<div class="societe-item'+(s.id===curSocId?' active-soc':'')+'"><div style="display:flex;align-items:center">'+thumb+'<div><div class="soc-name">'+esc(s.nom)+sigBadge+'</div><div class="soc-sub">Séq: '+s.seq+' | "'+(s.prefix||'')+'"'+(s.logo?' | 🖼️ logo':'')+'</div></div></div><div style="display:flex;gap:6px">'+(s.id!==curSocId?'<button onclick="selectSoc('+s.id+')" style="background:#0f3460;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px">Activer</button>':'<span style="font-size:11px;color:#17a589;font-weight:bold">✅ Active</span>')+'<button onclick="editSoc('+s.id+')" style="background:#f39c12;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px">✏️</button>'+(SOCS.length>1?'<button onclick="deleteSoc('+s.id+')" style="background:#e94560;color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px">🗑️</button>':'')+'</div></div>';}).join('');}
+function selectSoc(id){curSocId=id;localStorage.setItem('cur_soc',id);renderSocSelect();renderSocieteList();renderList();}
+function editSoc(id){
+  var s=SOCS.find(function(x){return x.id===id;});if(!s)return;
+  document.getElementById('soc-edit-id').value=s.id;
+  document.getElementById('soc-nom').value=s.nom||'';
+  document.getElementById('soc-sub').value=s.sub||'';
+  document.getElementById('soc-rib').value=s.rib||'';
+  document.getElementById('soc-ordre').value=s.ordre||'';
+  document.getElementById('soc-mentions').value=s.mentions||'';
+  document.getElementById('soc-prefix').value=s.prefix||'';
+  document.getElementById('soc-seq').value=s.seq||1;
+  setSocLogoUI(s.logo||null,s.logoHeight||80);
+  setSocSigUI(s.signature||null);
+}
+function deleteSoc(id){if(!confirm('Supprimer ?'))return;SOCS=SOCS.filter(function(s){return s.id!==id;});saveSocs(SOCS);if(curSocId===id){curSocId=SOCS[0].id;localStorage.setItem('cur_soc',curSocId);}renderSocSelect();renderSocieteList();}
+function saveSociete(){
+  var nom=document.getElementById('soc-nom').value.trim();if(!nom){alert('Nom obligatoire.');return;}
+  var eid=parseInt(document.getElementById('soc-edit-id').value)||0;
+  var obj={nom:nom,sub:document.getElementById('soc-sub').value,rib:document.getElementById('soc-rib').value,ordre:document.getElementById('soc-ordre').value,mentions:document.getElementById('soc-mentions').value,prefix:document.getElementById('soc-prefix').value,seq:parseInt(document.getElementById('soc-seq').value)||1,logo:socLogoTemp,logoHeight:socLogoHeightTemp,signature:socSigTemp,sigHeight:70};
+  if(eid){var i=SOCS.findIndex(function(s){return s.id===eid;});if(i>=0){obj.id=eid;SOCS[i]=obj;}}else{obj.id=Date.now();SOCS.push(obj);}
+  saveSocs(SOCS);
+  document.getElementById('soc-edit-id').value='';
+  ['soc-nom','soc-sub','soc-rib','soc-ordre','soc-mentions','soc-prefix'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('soc-seq').value='1';
+  setSocLogoUI(null,80);setSocSigUI(null);
+  renderSocSelect();renderSocieteList();alert('✅ Société enregistrée !');
+}
+
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(function(m){m.addEventListener('click',function(e){if(e.target===m)m.classList.remove('open');});});
+
+// ═══════════════════════════════════════════════════════════════════
+// buildPrint — avec SIGNATURE dans zone vide centrale grand format
+// ═══════════════════════════════════════════════════════════════════
+function buildPrint(f){
+  var soc=SOCS.find(function(s){return s.id===f.socId;})||getCurSoc();
+  var logo=f.logo||soc.logo||null;
+  var logoH=f.logoHeight||soc.logoHeight||80;
+  var dt=f.date?new Date(f.date+'T00:00:00').toLocaleDateString('fr-FR'):'';
+
+  // Signature: use saved or default
+  var sigData=f.signature||(soc.signature||DEFAULT_SIGNATURE)||null;
+  var sigH=f.sigHeight||soc.sigHeight||70;
+  var showSig=(f.sigEnabled!==false)&&!!sigData;
+
+  var logoHTML='';
+  if(logo){
+    logoHTML='<div style="text-align:center;margin-bottom:5mm;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important"><img src="'+logo+'" style="max-height:'+logoH+'px;display:inline-block;"></div>';
+  }else{
+    logoHTML='<div style="text-align:center;font-size:24px;font-weight:bold;letter-spacing:3px;margin-bottom:1mm;color:#000">'+esc(soc.nom)+'</div>'+
+      '<div style="text-align:center;font-size:11px;letter-spacing:2px;color:#555;margin-bottom:5mm">'+esc(soc.sub||'')+'</div>';
+  }
+
+  var lignes=f.lignes||[];
+  var rows=lignes.map(function(l,i){
+    var bg=i%2===1?'background:#f7f9fc!important;-webkit-print-color-adjust:exact!important':'';
+    return'<tr style="'+bg+'">'+
+      '<td style="padding:2.5mm 3mm;border-bottom:0.2mm solid #eee;font-size:12px;text-align:left">'+esc(l.description)+'</td>'+
+      '<td style="padding:2.5mm 3mm;border-bottom:0.2mm solid #eee;font-size:12px;text-align:right;white-space:nowrap">'+(l.pu?l.pu.toLocaleString('fr-FR',{minimumFractionDigits:2})+' MAD':'–')+'</td>'+
+      '<td style="padding:2.5mm 3mm;border-bottom:0.2mm solid #eee;font-size:12px;text-align:center">'+(l.pax||1)+'</td>'+
+      '<td style="padding:2.5mm 3mm;border-bottom:0.2mm solid #eee;font-size:12px;text-align:center">'+(l.nt||1)+'</td>'+
+      '<td style="padding:2.5mm 3mm;border-bottom:0.2mm solid #eee;font-size:12px;text-align:right;white-space:nowrap">'+(l.total?l.total.toLocaleString('fr-FR',{minimumFractionDigits:2})+' MAD':'–')+'</td>'+
+    '</tr>';
+  }).join('');
+
+  // ── Zone signature HTML (positionnée au centre de la zone vide entre tableau et pied de page) ──
+  var sigHTML='';
+  if(showSig){
+    sigHTML=
+      '<div style="text-align:center;padding:4mm 0 2mm 0;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important">'+
+        '<img src="'+sigData+'" style="max-height:'+sigH+'px;display:inline-block;object-fit:contain;" alt="Signature">'+
+      '</div>';
+  }
+
+  document.getElementById('print-area').innerHTML=
+
+    // ── BLOC HAUT ────────────────────────────────────────
+    '<div style="flex-shrink:0">'+
+      logoHTML+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3mm">'+
+        '<div>'+
+          '<div style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:1mm">N° Facture</div>'+
+          '<div style="font-size:20px;font-weight:bold;color:#000;letter-spacing:0.5px">'+esc(f.numero)+'</div>'+
+        '</div>'+
+        '<div style="text-align:right">'+
+          '<div style="font-size:10px;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:1mm">Date d\'édition</div>'+
+          '<div style="font-size:16px;font-weight:bold;color:#000">'+dt+'</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="border-top:0.5mm solid #0f3460;margin-bottom:4mm"></div>'+
+
+      (f.clientNom?
+        '<div style="display:flex;justify-content:center;margin-bottom:3mm">'+
+          '<div style="border:0.5mm solid #aaa;padding:3mm 12mm;min-width:80mm;max-width:130mm;text-align:center;border-radius:2px">'+
+            '<div style="font-size:15px;font-weight:bold;color:#000;margin-bottom:1mm;text-transform:uppercase">'+esc(f.clientNom)+'</div>'+
+            (f.clientAdresse?'<div style="font-size:11px;color:#444;margin-bottom:0.5mm">'+esc(f.clientAdresse)+'</div>':'')+
+            (f.clientIce?'<div style="font-size:11px;color:#444">ICE : '+esc(f.clientIce)+'</div>':'')+
+          '</div>'+
+        '</div>'
+      :'')+
+
+      (f.dossier?'<div style="font-size:12px;font-weight:bold;color:#000;margin-bottom:1mm">'+esc(f.dossier)+'</div>':'')+
+      (f.voucher?'<div style="font-size:12px;color:#333;margin-bottom:3mm">VOUCHER N° '+esc(f.voucher)+'</div>':'')+
+    '</div>'+
+
+    // ── TABLEAU ────────────────────────────────────────
+    '<div style="flex-shrink:0">'+
+      '<table style="width:100%;border-collapse:collapse;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important">'+
+        '<thead>'+
+          '<tr style="background:#0f3460!important;color:#fff!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important">'+
+            '<th style="background:#0f3460!important;color:#fff!important;text-align:left;padding:3mm;font-size:11px;font-weight:bold">Description de l\'élément</th>'+
+            '<th style="background:#0f3460!important;color:#fff!important;text-align:center;padding:3mm;font-size:11px;font-weight:bold;white-space:nowrap">PU</th>'+
+            '<th style="background:#0f3460!important;color:#fff!important;text-align:center;padding:3mm;font-size:11px;font-weight:bold">PAX</th>'+
+            '<th style="background:#0f3460!important;color:#fff!important;text-align:center;padding:3mm;font-size:11px;font-weight:bold">NT</th>'+
+            '<th style="background:#0f3460!important;color:#fff!important;text-align:center;padding:3mm;font-size:11px;font-weight:bold;white-space:nowrap">TOTAL</th>'+
+          '</tr>'+
+        '</thead>'+
+        '<tbody>'+rows+'</tbody>'+
+        '<tfoot style="-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important">'+
+          '<tr>'+
+            '<td colspan="3" style="border:none;padding:0"></td>'+
+            '<td style="background:#0f3460!important;color:#fff!important;font-weight:bold;font-size:12px;text-align:right;padding:3mm;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important">TOTAL  TTC</td>'+
+            '<td style="background:#0f3460!important;color:#fff!important;font-weight:bold;font-size:12px;text-align:right;white-space:nowrap;padding:3mm;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important">'+(f.ttc||0).toLocaleString('fr-FR',{minimumFractionDigits:2})+' MAD</td>'+
+          '</tr>'+
+          '<tr>'+
+            '<td colspan="3" style="border:none;padding:0"></td>'+
+            '<td style="font-style:italic;font-size:11px;text-align:right;padding:2mm 3mm;color:#555;border-bottom:0.2mm solid #ddd">Dont TVA '+(f.tvaTaux||10)+'%</td>'+
+            '<td style="font-style:italic;font-size:11px;text-align:right;padding:2mm 3mm;color:#555;border-bottom:0.2mm solid #ddd">'+(f.tvaAmt||0).toLocaleString('fr-FR',{minimumFractionDigits:2})+'</td>'+
+          '</tr>'+
+        '</tfoot>'+
+      '</table>'+
+    '</div>'+
+
+    // ── ZONE VIDE CENTRALE avec SIGNATURE au milieu ──
+    '<div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:20mm">'+
+      sigHTML+
+    '</div>'+
+
+    // ── BLOC BAS (pied de page) ──
+    '<div style="flex-shrink:0">'+
+      '<div style="border-top:0.4mm dashed #aaa;margin:3mm 0 2mm 0"></div>'+
+      '<div style="font-size:13px;margin-bottom:3mm;line-height:1.8">'+
+        '<span style="font-size:11px;color:#0d0c0c;text-transform:uppercase;letter-spacing:0.3px">Arrêté la présente facture à la somme de : </span>'+
+        '<em><strong>'+esc(f.lettres||'--')+'</strong></em>'+
+      '</div>'+
+      '<div style="font-size:13px;line-height:2.2;margin-bottom:3mm">'+
+        '<div><strong>Mode de paiement :</strong> '+esc(f.modePaiement||'')+'</div>'+
+        '<div>Veuillez libeller tous les chèques à l\'ordre de <strong>"'+esc(f.ordre||'')+'"</strong></div>'+
+        '<div><strong>RIB AWB : '+esc(f.rib||'')+'</strong></div>'+
+      '</div>'+
+      '<div style="text-align:center;font-style:italic;font-size:13px;color:#555;margin-bottom:3mm">Nous vous remercions de votre confiance.</div>'+
+      '<div style="border-top:0.4mm solid #ccc;padding-top:2mm;text-align:center;font-size:11px;color:#555;line-height:1.8">'+
+        esc(f.mentions||'').replace(/\n/g,'<br>')+
+      '</div>'+
+    '</div>';
+}
+
+function printById(id){var f=DB.find(function(x){return x.id===id;});if(f){buildPrint(f);window.print();}}
+function doPrint(){buildPrint(readForm());window.print();}
+
+if(DB.length===0){
+  DB.push({id:1,socId:1,numero:'260513001',date:'2026-05-13',statut:'envoyee',
+    modePaiement:'par virement ou chèque bancaire',
+    clientNom:'ATLAS VOYAGES',
+    clientAdresse:'10 Rue Abou Al Mahassine Royani, Casablanca 20250',
+    clientIce:'001525894000060',
+    dossier:'imperial cities multi 2024/2025',
+    voucher:'000036296',
+    tvaTaux:10,
+    lettres:'Deux mille deux cent cinquante-neuf dirhams et 40 centimes',
+    rib:'007 780 0001261000005035 90',
+    ordre:'STE HOTELIERE ATLANTIS',
+    mentions:'S.A. AU CAPITAL DE 19.000.000,00 DH – SIEGE SOCIAL : KAAN HOTEL , BD HASSAN 1ER – CASABLANCA – MAROC\nTEL: (00212) 522 42 74 70 FAX: (00212) 5 22 90 76  R.C N° 37 491 - ITP N° 35 500 525 I.F N° 01 084 873',
+    logo:null,logoHeight:80,
+    signature:DEFAULT_SIGNATURE,sigHeight:70,sigEnabled:true,
+    lignes:[
+      {description:'HEBERGEMENT 27-02 AU 28-02-2026 CHAMBRE DOUBLE EN DP',pu:1200,pax:1,nt:1,total:1200},
+      {description:'TS-TCT',pu:19.80,pax:2,nt:1,total:39.60},
+      {description:'HEBERGEMENT 27-02 AU 28-02-2026 CHAMBRE SINGLE EN DP',pu:1000,pax:1,nt:1,total:1000},
+      {description:'TS-TCT',pu:19.80,pax:1,nt:1,total:19.80}
+    ],
+    ttc:2259.40,tvaAmt:205.40});
+  saveDB(DB);
+}
+
+renderSocSelect();
+renderList();
+</script>
+</body>
+</html>
